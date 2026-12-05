@@ -29,10 +29,18 @@ only one of them was anything to do with SCO.
 ```sh
 # On the SCO box
 cd /usr/local
-curl -LO https://github.com/tachytelic/Bash-5.2-for-SCO-OpenServer-5/releases/download/v2.0.0/bash-5.2-sco.tar.gz
+/usr/local/bin/curl -LO https://github.com/tachytelic/Bash-5.2-for-SCO-OpenServer-5/releases/download/v2.0.0/bash-5.2-sco.tar.gz
 gunzip -c bash-5.2-sco.tar.gz | tar xf -
 /usr/local/bash-5.2/bin/bash --version
 ```
+
+Note the absolute path to `curl`. OpenServer ships its own curl 7.15.0 at
+`/usr/bin/curl`, built against OpenSSL 0.9.7g, and `/usr/local/bin` is last
+on the stock `PATH` when it is there at all. A bare `curl` therefore tends
+to resolve to the 2005 one, which cannot verify a current GitHub
+certificate and exits 60 with a certificate error. That is correct
+behaviour from a 2005 binary rather than a fault, and using the full path
+is the fix.
 
 The tarball carries the `bash-5.2/` directory itself, so unpacking it in
 `/usr/local` puts it at `/usr/local/bash-5.2`, which is the prefix compiled
