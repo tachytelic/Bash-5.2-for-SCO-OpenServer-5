@@ -50,7 +50,7 @@ ln -s /usr/local/bash-5.2/bin/bash /usr/local/bin/bash52
 Nothing here replaces a stock SCO tool. In particular SCO's own
 `/usr/bin/bash` 3.1.17 is left alone, and so is `/bin/sh`, which is
 OpenServer's original Bourne shell. If you previously installed
-[bash 3.2.57](https://github.com/tachytelic/Bash-3.2.57-for-SCO-OpenServer-5)
+[bash 3.2.57](https://github.com/tachytelic/Bash-5.2-for-SCO-OpenServer-5/releases/tag/v1.0.0)
 and symlinked it to `/usr/local/bin/bash`, this release does not touch that
 symlink either. Repointing it is your decision, not the package's, and
 worth a thought first: several build scripts in these repos use whatever
@@ -218,8 +218,8 @@ cd /u1/bash52-port
 
 ### Requirements
 
-- **GCC 3.4.6**, which is what this is verified with. Available as
-  [gcc-sco](https://github.com/tachytelic/GCC-3.4.6-for-SCO-OpenServer-5).
+- **GCC 3.4.6**, which is what this is verified with. There is no packaged
+  release of it yet; it bootstraps from the stock 2.95.3.
   `build.sh` refuses the stock 2.95.3: it is C89 only and has never been
   tried on bash 5.2, and given that the bug this port exists to fix was a
   silent memory corruption, shipping a binary from an untested compiler is
@@ -251,9 +251,16 @@ cd /u1/bash52-port
 
 ## What was verified
 
-On the OpenServer 5.0.7 build server (node `scosysv`), against the binary
-in the release tarball. `tools/test-bash52.sh` runs 48 checks and all 48
-pass. It is in the repository so you can run it against your own build:
+On two OpenServer 5.0.7 machines, in both cases against the binary from the
+release tarball unpacked at the documented path rather than a build tree.
+Both are two-processor MPX kernels. One is the build server, an ESXi guest
+on emulated LSI SCSI hardware (node `scosysv`); the other is a Proxmox
+guest on virtio storage and networking (node `scoscsi`), which also had
+bash 3.2.57 already installed, this being the common case. The install
+left that and its symlink alone.
+
+`tools/test-bash52.sh` runs 48 checks and all 48 pass on both. It is in the
+repository so you can run it against your own build:
 
 ```sh
 sh tools/test-bash52.sh /usr/local/bash-5.2/bin/bash
@@ -351,7 +358,7 @@ which makes a clean build look broken.
 ## Relationship to the 3.2.57 port
 
 This supersedes
-[bash 3.2.57](https://github.com/tachytelic/Bash-3.2.57-for-SCO-OpenServer-5)
+[bash 3.2.57](https://github.com/tachytelic/Bash-5.2-for-SCO-OpenServer-5/releases/tag/v1.0.0)
 for anything new. 3.2.57 is still a perfectly good shell and is still
 useful in one specific way: it needs no GCC 3.4.6, so it is the easier
 build on a box that has only the stock 2.95.3. Its build script and
@@ -389,8 +396,6 @@ see [LICENSE](LICENSE).
 
 ## See also
 
-- [GCC 3.4.6 for SCO](https://github.com/tachytelic/GCC-3.4.6-for-SCO-OpenServer-5)
-  the compiler this is built with, and a prerequisite for rebuilding it.
 - [curl-7.88.1 for SCO](https://github.com/tachytelic/curl-7.88.1-for-SCO-OpenServer-5)
   the natural first install on a fresh SCO box.
 - [GNU tar 1.34 for SCO](https://github.com/tachytelic/Tar-1.34-for-SCO-OpenServer-5)
