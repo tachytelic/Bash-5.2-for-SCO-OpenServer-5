@@ -10,6 +10,12 @@ them. No runtime prerequisites.
 
 ## Install
 
+Two ways. The tarball is quicker. The VOLs package is tidier if you want
+`custom` and Software Manager to track the software, verify it against its
+own checksums and remove it cleanly.
+
+### As a tarball
+
 ```sh
 cd /usr/local
 /usr/local/bin/curl -LO https://github.com/tachytelic/Bash-5.2-for-SCO-OpenServer-5/releases/download/v2.0.0/bash-5.2-sco.tar.gz
@@ -23,7 +29,40 @@ That should print:
 GNU bash, version 5.2.0(1)-release (i686-pc-sco3.2v5.0.7)
 ```
 
-Then reach it by absolute path, put it on your `PATH`, or make a symlink:
+### As a VOLs package
+
+`custom`-installable media, for installing through Software Manager rather
+than by unpacking a tarball. As root:
+
+```sh
+/usr/local/bin/curl -LO https://github.com/tachytelic/Bash-5.2-for-SCO-OpenServer-5/releases/download/v2.0.0/bash-5.2-vols.tar.gz
+gzip -dc bash-5.2-vols.tar.gz | tar xvf -
+/etc/custom -i -z `pwd`/bash-5.2-vols -p Tachytelic:BASH
+```
+
+Check it, and remove it, with:
+
+```sh
+/etc/custom -p Tachytelic:BASH -v strict
+/etc/custom -p Tachytelic:BASH -r
+```
+
+The real files land under `/opt/K/Tachytelic/BASH/5.2/`, and all 55 of them
+are exported as symlinks to **`/usr/local/bash-5.2/`**, not to `/usr/local`
+as most of these packages do. Two reasons, and they are the same reason the
+tarball unpacks where it does: that path is compiled into the binary, so the
+manual pages and message catalogues have to be reachable there; and
+exporting `bin/bash` onto `/usr/local/bin` would overwrite an existing
+bash 3.2.57 symlink, which this package has no business touching.
+
+One wrinkle on removal: `custom -r` takes away all 55 symlinks but leaves
+the empty directory skeleton under `/usr/local/bash-5.2` behind, 87
+directories of it, mostly one per locale. Nothing uses them and
+`find /usr/local/bash-5.2 -depth -type d -exec rmdir {} \;` clears them.
+
+### Either way
+
+Then reach bash by absolute path, put it on your `PATH`, or make a symlink:
 
 ```sh
 ln -s /usr/local/bash-5.2/bin/bash /usr/local/bin/bash52
@@ -38,9 +77,10 @@ Three things worth knowing:
   [curl 7.88.1](https://github.com/tachytelic/curl-7.88.1-for-SCO-OpenServer-5)
   is the one file you need to `scp` across; everything after it fetches over
   HTTPS.
-- **Unpack it in `/usr/local`.** The prefix is compiled in, so the manual
-  pages and message catalogues are looked up under `/usr/local/bash-5.2`.
-  The shell runs from anywhere, but somewhere else costs you those.
+- **Unpack the tarball in `/usr/local`.** The prefix is compiled in, so the
+  manual pages and message catalogues are looked up under
+  `/usr/local/bash-5.2`. The shell runs from anywhere, but somewhere else
+  costs you those. The VOLs package puts them there for you.
 - **Nothing stock is touched.** `/bin/sh`, SCO's `/usr/bin/bash` 3.1.17 and
   any existing `/usr/local/bin/bash` symlink are all left as they are.
   Repointing that symlink is your call; several build scripts in these repos
@@ -146,7 +186,9 @@ tools/
   test-bash52.sh                     The verification script
 ```
 
-The prebuilt tarball ships via the **[Releases](../../releases)** page.
+Both the prebuilt tarball and the VOLs media ship via the
+**[Releases](../../releases)** page rather than in the clone:
+`bash-5.2-sco.tar.gz` and `bash-5.2-vols.tar.gz`, 2.9 MB and 3.1 MB.
 
 ## License
 

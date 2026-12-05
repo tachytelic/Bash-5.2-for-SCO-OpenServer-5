@@ -22,3 +22,9 @@ prebuilt/*.tar.gz
 *.swp
 *~
 .DS_Store
+
+# VOLs media. Built on the SCO box by sco-vols/bin/mkvol.sh and shipped via
+# Releases as bash-5.2-vols.tar.gz, for the same reason as the tarball above.
+bash-5.2-vols/
+bash-5.2-vols.tar.gz
+vols/
