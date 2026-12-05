@@ -1,209 +1,399 @@
-# GNU bash 3.2.57 for SCO OpenServer 5
+# GNU bash 5.2 for SCO OpenServer 5
 
-A working build of [GNU bash 3.2.57](https://www.gnu.org/software/bash/)
-(June 2014, the final 3.2 patchlevel) for **SCO OpenServer 5.0.7**.
+A working build of [GNU bash 5.2](https://www.gnu.org/software/bash/) for
+**SCO OpenServer 5.0.7**.
 
 ```
 $ bash --version
-GNU bash, version 3.2.57(3)-release (i686-pc-sco3.2v5.0.7)
+GNU bash, version 5.2.0(1)-release (i686-pc-sco3.2v5.0.7)
 
 $ bash -c 'echo a; echo b'
 a
 b
+
+$ bash -c 'echo $((7/2)) $((-5/2))'
+3 -2
 ```
 
-(The second line matters — see "Why 3.2.57 and not bash 4 or 5" below.)
+The last two commands are the point of this port. Both of them used to
+fail, and for years that was taken to mean bash 4 and 5 could not work on
+this platform at all. There turned out to be three separate faults, and
+only one of them was anything to do with SCO.
 
 ## Install
 
 > **Fresh SCO box?** Install [curl with TLS](https://github.com/tachytelic/curl-7.88.1-for-SCO-OpenServer-5)
-> first — that's the only file that needs to be transferred via `scp`.
-> After that, every release on tachytelic/* (including this one) fetches
-> over HTTPS from GitHub.
-
-The release tarball is ~550 KB. Fetch and extract on the SCO box:
+> first. That is the only file that needs to be transferred with `scp`.
+> After that, every release on tachytelic/\* fetches over HTTPS from GitHub.
 
 ```sh
-# On the SCO box (assumes curl-with-TLS is on PATH — see curl-sco):
-curl -LO https://github.com/tachytelic/Bash-3.2.57-for-SCO-OpenServer-5/releases/download/v1.0.0/bash-3.2.57-sco.tar.gz
-gtar xzf bash-3.2.57-sco.tar.gz
-# or with stock tools: gunzip -c bash-3.2.57-sco.tar.gz | /usr/bin/tar xf -
-mv install /usr/local/bash-3.2.57
-ln -s /usr/local/bash-3.2.57/bin/bash /usr/local/bin/bash
-bash --version
+# On the SCO box
+cd /usr/local
+curl -LO https://github.com/tachytelic/Bash-5.2-for-SCO-OpenServer-5/releases/download/v2.0.0/bash-5.2-sco.tar.gz
+gunzip -c bash-5.2-sco.tar.gz | tar xf -
+/usr/local/bash-5.2/bin/bash --version
 ```
 
-If you want this to be the default `/bin/sh` for shell scripts (it isn't
-by default — SCO's `/bin/sh` is symlinked to `/bin/ksh`), keep them
-separate. Most autoconf-generated `configure` scripts run dramatically
-faster under bash than under SCO's ksh — minutes instead of tens of
-minutes — so this build is *very* useful even if you never use it as
-your interactive shell.
+The tarball carries the `bash-5.2/` directory itself, so unpacking it in
+`/usr/local` puts it at `/usr/local/bash-5.2`, which is the prefix compiled
+into the binary. The shell runs correctly from anywhere, but its message
+catalogues and manual pages are looked up under that path, so unpacking it
+somewhere else costs you those.
 
-## Why 3.2.57 and not bash 4 or 5?
+Reach it by absolute path, or put it on your `PATH`, or make your own
+symlink:
 
-Bash 4.0+ has structural memory corruption on SCO 5. Verified across
-4.0, 4.4, and 5.2 — same symptom on all three: `bash -c 'echo a; echo b'`
-prints `a\na\n<30+ KB heap dump>` instead of `a\nb\n`. Same bug on three
-major versions over fifteen years means it's not a version-specific
-regression — something structural in bash 4+ doesn't get along with
-SCO's runtime. Suspected culprits include locale-aware code paths
-(SCO's locale is essentially unconfigured) and threading-aware code
-SCO can't satisfy. A real fix would need a debugger session inside the
-broken binary; nobody's done it.
+```sh
+ln -s /usr/local/bash-5.2/bin/bash /usr/local/bin/bash52
+```
 
-**3.2.57 is the highest version that demonstrably works.** It's an old
-shell — June 2014, 3.2 line started in 2006 — but it has all the
-modern bashisms you actually use day to day:
+Nothing here replaces a stock SCO tool. In particular SCO's own
+`/usr/bin/bash` 3.1.17 is left alone, and so is `/bin/sh`, which is
+OpenServer's original Bourne shell. If you previously installed
+[bash 3.2.57](https://github.com/tachytelic/Bash-3.2.57-for-SCO-OpenServer-5)
+and symlinked it to `/usr/local/bin/bash`, this release does not touch that
+symlink either. Repointing it is your decision, not the package's, and
+worth a thought first: several build scripts in these repos use whatever
+`/usr/local/bin/bash` is as their `CONFIG_SHELL`.
 
-- Arrays (`arr=(a b c); echo ${arr[1]}`)
-- Indirect parameter expansion (`${!var}`)
-- Process substitution (`<(cmd)`, `>(cmd)`)
-- `[[ ... ]]` conditional expressions, `=~` regex matching
-- `${var/pattern/replacement}` substitution
-- `extglob` (extended globbing)
-- ANSI-C quoting (`$'\n'`)
-- Functions, local variables, `return`, `set -e`/`-u`/`-o pipefail`
+## What you get that 3.2.57 did not have
 
-What it *doesn't* have (added in bash 4.0+):
+The 3.2 line dates from 2006. These are the things scripts written this
+decade actually reach for, and all of them arrived in bash 4.0 or later:
 
 - `mapfile` / `readarray` (4.0)
-- Associative arrays — `declare -A` (4.0)
+- Associative arrays, `declare -A` (4.0)
 - `&>` and `|&` redirection shortcuts (4.0)
-- Negative subscripts on arrays (4.2)
-- `${var^^}` / `${var,,}` case conversion (4.0)
-- `printf -v` to a variable (4.1)
-- `globstar` (`**`) (4.0)
+- `${var^^}` and `${var,,}` case conversion (4.0)
+- `globstar`, so `**` recurses (4.0)
 - `coproc` (4.0)
+- `printf -v` into a variable (4.1)
+- Negative array subscripts (4.2)
+- `${var@Q}` and the other `@` transformations (4.4)
+- `wait -n`, `local -`, `nameref` variables with `declare -n` (4.3)
 
-If your scripts need any of those, you can't have them on SCO 5
-(structural blocker, not a build failure we can patch around). If they
-don't, 3.2.57 is functionally indistinguishable for ~95% of shell
-scripts written today.
+## Why this was thought impossible, and what was actually wrong
 
-## What works
+Every bash from 4.0 onward, built on OpenServer 5 by any route, produced a
+shell with this symptom:
 
-End-to-end smoke-tested on a SCO 5.0.7 install:
+```
+$ bash -c 'echo a; echo b'
+a
+a
+<30 KB of heap contents>
+```
 
-| Test | Result |
-|---|---|
-| `echo a; echo b` (the bash 4+ bug) | ✅ correct output |
-| Arithmetic: `$((x*y))` | ✅ |
-| Functions, parameters, return | ✅ |
-| Arrays: `arr=(a b c); ${arr[i]}; ${#arr[@]}` | ✅ |
-| Substitution: `${var/pat/repl}` | ✅ |
-| `[[ str =~ regex ]]` | ✅ |
-| `[ -e file ]` test | ✅ |
-| Pipes, redirections, command substitution | ✅ |
-| Job control | not tested, but the build enables it |
+It was reproducible across 4.0, 4.4 and 5.2, which spans thirteen years
+of upstream development, bash 4.0 being February 2009 and 5.2 September
+2022, so it was recorded as something structural about bash 4+ and this
+platform. It was also reproduced under GCC 3.4.6 at
+`-O2`, under GCC 3.4.6 at `-O0`, and under a specially bootstrapped GCC
+4.2.4, byte for byte identically each time, which ruled out the compiler.
+
+There were three separate faults, in three different places.
+
+### 1. `fpurge`, and it is bash's bug, not SCO's
+
+Since 4.0, bash calls `fpurge (stdout)` after every builtin, from
+`execute_cmd.c`, `builtins/common.c`, `redir.c` and `subst.c`. OpenServer
+5 has no `fpurge`, so bash falls back to its own `lib/sh/fpurge.c`, and
+takes the SystemV branch:
+
+```c
+fp->_ptr = fp->_base;
+fp->_cnt = 0;
+```
+
+OpenServer 5's stdio is SVR3 derived, and its `<stdio.h>` says of
+`__base`, in those words, "the buffer (not really)". Resetting the write
+pointer to it does not empty the stream, it aims it somewhere wrong. The
+next builtin's output then flushes the stale buffer and whatever happens
+to follow it on the heap, which is exactly the `a\na\n<heap>` signature.
+
+This is why the fault only ever appeared for builtin output that followed
+an earlier builtin, and never for external commands.
+
+The fix rests on an observation about how bash uses the call: it only ever
+purges output streams, and it flushes them first. So on OpenServer 5 the
+right behaviour for a write stream is to flush it rather than discard it,
+and for a read stream to zero the count so the next `getc` refills from
+the descriptor:
+
+```c
+if (fp->__flag & _IOWRT)
+  return fflush (fp);
+fp->__cnt = 0;
+return 0;
+```
+
+Four lines of code, and a blocker that had stood since bash 4.0 is gone.
+
+### 2. SCO's `imaxdiv` is broken, and bash 5 uses it for division
+
+With the shell no longer corrupting its own output, a second fault
+surfaced that had been hidden behind it: `$((7/2))` dumped core, and
+`$((-5/2))` printed `5`.
+
+OpenServer 5's libc exports `imaxdiv`, so bash's configure finds it and
+compiles `/` and `%` in arithmetic expansion to use it. It **raises
+SIGFPE** on some arguments, confirmed by a three line C program outside
+bash entirely, and returns the wrong sign when it does not fault. Plain
+64 bit division through libgcc is correct, so the fix is to tell configure
+the function is not there:
+
+```
+ac_cv_func_imaxdiv=no
+```
+
+bash 3.2 has no `imaxdiv` code path at all, which is why 3.2.57 never
+showed this and why nobody had found it.
+
+### 3. `strtoimax` is missing, and bash's own test for that is inverted
+
+SCO declares `strtoimax` in `<inttypes.h>` and does not define it in libc.
+So `ac_cv_func_strtoimax=no` is needed, which is what leaves
+`HAVE_STRTOIMAX` undefined.
+
+That alone still does not link. bash ships its own replacement at
+`lib/sh/strtoimax.c`, and `m4/strtoimax.m4` decides whether to compile it.
+Its comment states the intent plainly, "Make sure we replace strtoimax if
+we don't have a declaration", and then the code does the opposite:
+
+```m4
+if test $bash_cv_func_strtoimax = yes; then
+AC_LIBOBJ(strtoimax)
+fi
+```
+
+`bash_cv_func_strtoimax` is `yes` when the platform already **has** a
+usable `strtoimax`, which is precisely when the replacement is not wanted.
+A platform without one takes the `no` branch, gets no replacement, and
+fails at the link with `strtoimax` undefined, referenced from `general.o`.
+
+This is an upstream bash bug rather than anything to do with SCO. It is
+simply invisible on any platform that has the function. Two of the hunks in
+the patch invert the test: one in `m4/strtoimax.m4`, so the fix survives
+anyone regenerating `configure`, and one in the generated `configure`
+itself, which is what actually runs, because there is no autoconf on the
+SCO box to regenerate it with.
+
+### Two more upstream bugs, incidentally
+
+Neither is SCO specific, they are just latent on a platform with this
+combination of headers:
+
+- `include/posixselect.h` and `lib/readline/posixselect.h` use `sigset_t`
+  without including `<signal.h>`.
+- `lib/readline/input.c` declares `readfds` under `#if defined
+  (HAVE_PSELECT)` but uses it for `HAVE_SELECT` as well.
+
+## The patch
+
+`patches/bash-5.2-sco.patch`, six hunks across six files, plus the two
+`ac_cv_func_*` answers above, which `build.sh` passes to configure.
+
+```
+configure                    |  2 +-
+m4/strtoimax.m4              |  8 +++++++-
+lib/sh/fpurge.c              | 11 +++++++++++
+include/posixselect.h        |  1 +
+lib/readline/posixselect.h   |  1 +
+lib/readline/input.c         |  2 +-
+```
+
+Only `lib/sh/fpurge.c` is SCO specific. The `configure` and
+`m4/strtoimax.m4` hunks fix an upstream bug, and the remaining three fix
+upstream bugs that happen to be latent anywhere else.
 
 ## Building from source
 
-You probably don't need to do this — the release tarball is what
-`build.sh` produces. If you want to rebuild:
-
-This is a **native build** on SCO. The same pattern as the python/curl/lua
-builds in this repo's siblings.
-
-### Requirements
-
-- **GCC 3.4 or later** somewhere on PATH (or set `GCC=`/`CC=`). The
-  SCO-shipped GCC 2.95.3 may also work; we built with 3.4.6.
-- `/usr/gnu/bin/{gmake,gtar}`, `/usr/bin/patch`
-- **bash** as the configure shell. Yes, you need bash to build bash —
-  SCO ships bash 3.1.x at `/usr/bin/bash`, which is fine. The reason
-  isn't a circular bootstrap; it's that SCO's `/bin/sh` (linked to
-  `/bin/ksh`) is so slow on autoconf-generated configure scripts that
-  it appears to hang for 10+ minutes. bash runs the same configure in
-  ~30 seconds.
-
-### Build
+You do not need to: the release tarball is what `build.sh` produces. To
+rebuild, run it **on the SCO box**, in a writable directory on `/u1`:
 
 ```sh
-cd bash-sco
+cd /u1/bash52-port
 ./build.sh
 ```
 
-Or with a non-default GCC:
+### Requirements
+
+- **GCC 3.4.6**, which is what this is verified with. Available as
+  [gcc-sco](https://github.com/tachytelic/GCC-3.4.6-for-SCO-OpenServer-5).
+  `build.sh` refuses the stock 2.95.3: it is C89 only and has never been
+  tried on bash 5.2, and given that the bug this port exists to fix was a
+  silent memory corruption, shipping a binary from an untested compiler is
+  not a reasonable trade.
+- `/usr/gnu/bin/gmake` (GNU make 3.80, ships with OpenServer) and
+  `/usr/bin/patch`.
+- **A working bash as the configure shell.** SCO's own `/usr/bin/bash`
+  3.1.17 is enough, and so is 3.2.57. This is not a bootstrap
+  requirement: it is that OpenServer's `/bin/sh` is the original Bourne
+  shell and takes over ten minutes on bash's configure, against well under
+  a minute under any bash.
+
+### What `build.sh` does
+
+1. Fetches `bash-5.2.tar.gz` from gnu.org if it is not already present.
+2. Applies `patches/bash-5.2-sco.patch`.
+3. Configures under bash with `LIBS=-lsocket`, without which
+   `gethostname` is not found and bash's own replacement then clashes
+   with SCO's prototype, plus the two `ac_cv_func_*` answers.
+4. Strips `-b elf` from the generated Makefiles. Bash's configure detects
+   SCO and adds it to `LOCAL_CFLAGS`. It is a GCC 2.95 binary format
+   selector; GCC 3.4+ requires it at the start of the command line and
+   errors out when it appears mid-line. GCC 3.4+ defaults to ELF on this
+   target anyway.
+5. Touches `parser-built`, `y.tab.c` and `y.tab.h`, so make does not try
+   to regenerate the parser with SCO's bison 1.75. Unlike the 3.2.57 port,
+   no externally generated parser is needed: the 5.2 tarball ships one.
+6. Builds, installs to `./install/`, strips.
+
+## What was verified
+
+On the OpenServer 5.0.7 build server (node `scosysv`), against the binary
+in the release tarball. `tools/test-bash52.sh` runs 48 checks and all 48
+pass. It is in the repository so you can run it against your own build:
 
 ```sh
-GCC=/path/to/gcc-3.4 ./build.sh
+sh tools/test-bash52.sh /usr/local/bash-5.2/bin/bash
 ```
 
-`build.sh` does the following:
+The three fixed faults, directly:
 
-1. Fetches `bash-3.2.tar.gz` from gnu.org if not already present.
-2. Extracts and applies the **57 upstream bash-3.2 patches** (bundled
-   into `patches/bash-3.2-upstream-001-to-057.patch` — official FSF
-   patches, redistributed under bash's GPLv3+) to get to PATCHLEVEL 57.
-3. Runs `configure` under bash, with `FORCE_UNSAFE_CONFIGURE=1` (bash's
-   configure refuses to run as root by default, which is fine for SCO
-   sysadmins).
-4. Strips `-b elf` from all generated `Makefile`s. Bash's configure
-   detects SCO and adds this to `LOCAL_CFLAGS`; with GCC 2.95 it's an
-   SCO-specific flag that works mid-command, but with GCC 3.4+ it has
-   to come at the very start of the command line. Since GCC 3.4+
-   defaults to ELF on SCO anyway, removing the flag is the cleanest
-   fix.
-5. Copies the **pre-generated `y.tab.c` / `y.tab.h`** (in `patches/`)
-   into the source tree. SCO ships `bison` 1.75, which is too old
-   to handle bash 3.2.57's `parse.y` (the m4 templates fail). The
-   `y.tab.c` we ship was regenerated from the patched `parse.y` using
-   `bison` 3.8.2 on Ubuntu and is byte-equivalent to what an
-   appropriately-recent bison would produce on SCO.
-6. Builds with `gmake`, installs to `./install/`, strips.
+| Check | Result |
+|---|---|
+| `echo a; echo b`, and the three and four builtin variants | correct |
+| `$((7/2))`, `$((-5/2))`, `$((-5%2))`, `$((2/7))`, `$((-8/2))` | `3`, `-2`, `-1`, `0`, `-4` |
+| `$((9223372036854775807))`, `$((16#ff))`, `let` with a 19 digit value | correct |
 
-### Why no `bash-3.2.57-sco.patch`?
+The bash 4 and 5 features that were the reason for the upgrade:
+associative arrays including `unset` of one key, `mapfile`, `readarray`,
+`${var^^}` and `${var,,}`, `printf -v`, negative subscripts, `&>`,
+`globstar`, `coproc`, `declare -n` namerefs, `${var@Q}`, `local -`,
+`wait -n`. All correct.
 
-There aren't any *source* patches for SCO compatibility — the upstream
-3.2.57 source builds clean once `-b elf` is out of the Makefile and the
-parser is regenerated. The two SCO-specific changes are both
-build-system level, applied by `build.sh` rather than by patching
-source files. Listing here for clarity:
+Core shell behaviour, checked for regressions against what 3.2.57 already
+did: indexed arrays, `${var/pat/repl}`, `[[ =~ ]]`, `extglob`, process
+substitution, here strings, nested command substitution, indirect
+expansion, `pipefail`, `set -u`, `trap EXIT`, C style `for ((;;))`,
+`while read`, external commands and their exit status, and the closed
+stdout path. All correct.
 
-1. **`-b elf` removal** — sed across generated Makefiles, post-configure.
-2. **`y.tab.c` regenerated externally** — copied from `patches/`,
-   so the SCO build never invokes the local (too-old) bison.
+### bash's own test suite
+
+`gmake tests` runs 83 test groups, with a pty allocated so the tests that
+want a controlling terminal can have one. 54 produce no output at all,
+which is what bash treats as success. 29 produce diff output, 1131 lines
+of it, and all of it is accounted for:
+
+| Test group | Lines | Cause |
+|---|---|---|
+| `run-intl` | 1061 | OpenServer has no UTF-8 or multibyte locale. Its locales are the old 8 bit ones. |
+| `run-glob-test` | 41 | Multibyte collation, plus globs against an unreadable directory, which root can read anyway |
+| `run-execscript` | 15 | Run as root, no job control under a pty this way, and this box's own `/etc/profile` banner printing into the test output |
+| `run-test`, `run-new-exp` | 3 each | Run as root. In `run-new-exp` the entire difference is the prompt: `host(2)[5.2]#` where `$` was expected |
+| `run-cond` | 2 | A real platform limitation, see below |
+| `run-heredoc` | 2 | SCO's `grep` words its error differently: `cannot open file *.c for reading` against `*.c: No such file or directory` |
+| `run-alias`, `run-builtins`, `run-printf`, `run-vredir` | 1 each | Locale again, and one error message wording |
+
+bash warns about most of that itself, in the output: "the test suite should
+not be run as root", and "the text of a system error message may vary
+between systems and produce diff output". The box has no ordinary user
+account, and one was not created to get a cleaner run, so the root related
+differences stand.
+
+### The one real platform limitation it found
+
+`run-cond` expects two lines that this build does not produce, and the
+cause is not bash. **SCO's POSIX regex does not support two character
+classes inside one bracket expression.** The suite matches against
+`([[:alpha:][:blank:]]*)- ([[:digit:]]*) - (.*)$`, which never matches
+here.
+
+Narrowed down, with the same script run on a Linux host as a control:
+
+| Pattern against `Dog name - 01 - Wiggles` | SCO 5.0.7 | Linux |
+|---|---|---|
+| `([[:alpha:][:blank:]]*)- ([[:digit:]]*) - (.*)$` | no match | match |
+| `([[:upper:][:lower:]]*)` | no match | match |
+| `([[:alpha:]]*)` | match | match |
+| `(.*)- (.*) - (.*)$` | match | match |
+| `([a-zA-Z ]*)- ([0-9]*) - (.*)$` | match | match |
+
+So a single class works, and an explicit range is the workaround. Combining
+two classes in one bracket silently fails to match rather than erroring.
+**bash 3.2.57 behaves identically**, so this is not a regression and has
+been true of every bash ever run on this platform. It is in libc's
+`regcomp`/`regexec`, not in the shell.
+
+## What is not included
+
+**The loadable builtin examples are not built.** `examples/loadables/`
+holds about 37 small builtins (`basename`, `sleep`, `tee`, `finfo` and so
+on) that bash can `enable -f` at runtime. Most of them compile here
+without complaint, but two do not:
+
+- `id.c` redeclares `getgrgid()` K&R style and unguarded, while the
+  `getpwuid()` line directly above it is guarded by `HAVE_GETPW_DECLS`.
+  SCO's `<grp.h>` has a real prototype and `gid_t` is subject to default
+  promotion, so GCC 3.4 refuses the pair. Adding the same guard fixes it.
+- `getconf.c` uses `_SC_` and `_PC_` constants that OpenServer 5 does not
+  define. This one is not worth fixing. A `getconf` that reports invented
+  limits would be worse than no `getconf`.
+
+They are upstream examples rather than part of the shell, and bash is
+complete without them. The reason `build.sh` excludes the directory
+outright instead of leaving it is that `gmake install` recurses into it
+with a leading `-`, so the compile errors get printed and then ignored,
+which makes a clean build look broken.
+
+## Relationship to the 3.2.57 port
+
+This supersedes
+[bash 3.2.57](https://github.com/tachytelic/Bash-3.2.57-for-SCO-OpenServer-5)
+for anything new. 3.2.57 is still a perfectly good shell and is still
+useful in one specific way: it needs no GCC 3.4.6, so it is the easier
+build on a box that has only the stock 2.95.3. Its build script and
+patch bundle remain in this repository's history, and `patches/` still
+carries the 57 upstream 3.2 patches and the pre-generated parser it
+needed.
 
 ## Repository layout
 
 ```
+build.sh                             Native build script. Run on the SCO box.
 patches/
-  bash-3.2-upstream-001-to-057.patch    Official FSF bash-3.2 patches
-                                        001 through 057, concatenated
-  y.tab.c                               Pre-generated parser (bison 3.8)
-  y.tab.h                               Parser header
-
-build.sh                                Native-build script (run on SCO)
-LICENSE                                 MIT (covers build script + patch
-                                        bundle's *concatenation*; the
-                                        bash patches themselves are GPLv3)
-README.md                               This file
+  bash-5.2-sco.patch                 The six hunks described above
+  bash-3.2-upstream-001-to-057.patch Kept from the 3.2.57 port
+  y.tab.c, y.tab.h                   Kept from the 3.2.57 port, which needed
+                                     an externally generated parser. 5.2
+                                     ships its own, so these are unused here.
+tools/
+  test-bash52.sh                     The verification script. Run on the box.
+LICENSE                              MIT, covering the build script and patch
+README.md                            This file
 ```
 
-The prebuilt 550 KB tarball ships via the
-**[Releases](../../releases)** page, not via clone bloat.
+The prebuilt tarball ships via the **[Releases](../../releases)** page.
 
 ## License
 
-GNU bash is © Free Software Foundation, distributed under
-[GPLv3+](https://www.gnu.org/licenses/gpl-3.0.html). The prebuilt
-binary is unmodified upstream bash 3.2.57 (3.2 + the 57 official
-upstream patches). The `y.tab.c` shipped here is regenerated from
-the patched `parse.y` and inherits bash's GPLv3+.
+GNU bash is copyright the Free Software Foundation and distributed under
+[GPLv3+](https://www.gnu.org/licenses/gpl-3.0.html). The prebuilt binary
+is bash 5.2 with the six hunks in `patches/bash-5.2-sco.patch` applied,
+and inherits bash's GPLv3+.
 
-The build script in this repo is released under the MIT license — see
-[LICENSE](LICENSE).
+The build script and the test script are released under the MIT license,
+see [LICENSE](LICENSE).
 
 ## See also
 
+- [GCC 3.4.6 for SCO](https://github.com/tachytelic/GCC-3.4.6-for-SCO-OpenServer-5)
+  the compiler this is built with, and a prerequisite for rebuilding it.
 - [curl-7.88.1 for SCO](https://github.com/tachytelic/curl-7.88.1-for-SCO-OpenServer-5)
-  — the natural first install on a fresh SCO box.
+  the natural first install on a fresh SCO box.
 - [GNU tar 1.34 for SCO](https://github.com/tachytelic/Tar-1.34-for-SCO-OpenServer-5)
-  — `gtar xzf` for one-step extraction of these releases.
-- [Python 3.6.15 for SCO](https://github.com/tachytelic/Python-3.6.15-for-SCO-OpenServer-5),
-  [Lua 5.4.7 for SCO](https://github.com/tachytelic/Lua-5.4.7-for-SCO-OpenServer-5),
-  [rsync 3.2.7 for SCO](https://github.com/tachytelic/rsync-3.2.7-for-SCO-OpenServer-5)
-  — sibling builds.
+  for `gtar xzf` in one step.
 - [More SCO OpenServer 5 binaries](https://scoexpert.com/guides/sco-openserver-5-binaries/)
-  — the hub.
+  the hub.

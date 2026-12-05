@@ -3,9 +3,17 @@ work/
 bash-3.2/
 bash-3.2.tar.gz
 bash32-patches.tgz
+bash-5.2/
+bash-5.2.tar.gz
 
-# Build output
+# Build output. build.sh is meant to run on the SCO box, but ignore these
+# in case anyone runs it here: stage/ is the DESTDIR tree, no-loadables/ is
+# the stub that keeps gmake install out of examples/loadables, and install/
+# is what the 3.2.57 script produced.
 install/
+stage/
+no-loadables/
+bash-5.2-sco.tar.gz
 
 # The prebuilt tarball ships via GitHub Releases, not via clone bloat
 prebuilt/*.tar.gz

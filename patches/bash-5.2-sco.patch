@@ -1,0 +1,85 @@
+diff -urN pristine/a/configure patched/b/configure
+--- a/configure	2022-09-23 14:13:22.000000000 +0000
++++ b/configure	2026-12-05 19:38:46.971852509 +0000
+@@ -20443,7 +20443,7 @@
+ 
+ { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $bash_cv_func_strtoimax" >&5
+ printf "%s\n" "$bash_cv_func_strtoimax" >&6; }
+-if test $bash_cv_func_strtoimax = yes; then
++if test $bash_cv_func_strtoimax = no; then
+ case " $LIBOBJS " in
+   *" strtoimax.$ac_objext "* ) ;;
+   *) LIBOBJS="$LIBOBJS strtoimax.$ac_objext"
+diff -urN pristine/a/include/posixselect.h patched/b/include/posixselect.h
+--- a/include/posixselect.h	2009-04-19 16:59:16.000000000 +0000
++++ b/include/posixselect.h	2026-12-05 19:35:08.292871097 +0000
+@@ -32,6 +32,7 @@
+ #endif /* HAVE_SELECT */
+ #if defined (HAVE_SYS_SELECT_H)
+ #  include <sys/select.h>
++#  include <signal.h>
+ #endif
+ 
+ #ifndef USEC_PER_SEC
+diff -urN pristine/a/lib/readline/input.c patched/b/lib/readline/input.c
+--- a/lib/readline/input.c	2022-04-08 19:43:24.000000000 +0000
++++ b/lib/readline/input.c	2026-12-05 19:35:08.293871084 +0000
+@@ -805,7 +805,7 @@
+   int result;
+   unsigned char c;
+   int fd;
+-#if defined (HAVE_PSELECT)
++#if defined (HAVE_PSELECT) || defined (HAVE_SELECT)
+   sigset_t empty_set;
+   fd_set readfds;
+ #endif
+diff -urN pristine/a/lib/readline/posixselect.h patched/b/lib/readline/posixselect.h
+--- a/lib/readline/posixselect.h	2009-04-19 16:59:16.000000000 +0000
++++ b/lib/readline/posixselect.h	2026-12-05 19:35:08.293871084 +0000
+@@ -32,6 +32,7 @@
+ #endif /* HAVE_SELECT */
+ #if defined (HAVE_SYS_SELECT_H)
+ #  include <sys/select.h>
++#  include <signal.h>
+ #endif
+ 
+ #ifndef USEC_PER_SEC
+diff -urN pristine/a/lib/sh/fpurge.c patched/b/lib/sh/fpurge.c
+--- a/lib/sh/fpurge.c	2020-06-05 17:43:45.000000000 +0000
++++ b/lib/sh/fpurge.c	2026-12-05 19:35:08.293871084 +0000
+@@ -185,6 +185,17 @@
+   fp->_wcount = 0;
+   fp->_ungetc_count = 0;
+   return 0;
++# elif defined _M_UNIX || defined M_UNIX   /* SCO OpenServer 5 */
++  /* OpenServer 5 stdio is SVR3-derived and <stdio.h> says of __base:
++     "the buffer (not really)", so the generic recipe below, which resets
++     the pointer to it, corrupts the stream.  bash only purges output
++     streams and flushes them first, so write out anything pending
++     instead of dropping it.  For input, a zero count makes the next
++     getc refill from the descriptor, which discards what was buffered.  */
++  if (fp->__flag & _IOWRT)
++    return fflush (fp);
++  fp->__cnt = 0;
++  return 0;
+ # elif defined _IOERR || defined __TANDEM    /* AIX, HP-UX, IRIX, OSF/1, Solaris, OpenServer, mingw */
+   fp->_ptr = fp->_base;
+   if (fp->_ptr != NULL)
+diff -urN pristine/a/m4/strtoimax.m4 patched/b/m4/strtoimax.m4
+--- a/m4/strtoimax.m4	2022-04-11 20:31:52.000000000 +0000
++++ b/m4/strtoimax.m4	2026-12-05 19:38:46.969852537 +0000
+@@ -29,7 +29,13 @@
+   fi
+ ])
+ AC_MSG_RESULT($bash_cv_func_strtoimax)
+-if test $bash_cv_func_strtoimax = yes; then
++dnl The sense of this test was inverted: bash_cv_func_strtoimax is "yes"
++dnl when the platform already HAS a usable strtoimax, which is exactly when
++dnl the replacement is not wanted.  As written, a platform without one got
++dnl no replacement either, and the link failed on general.o.  SCO
++dnl OpenServer 5 is such a platform: it declares strtoimax in <inttypes.h>
++dnl and does not define it in libc.
++if test $bash_cv_func_strtoimax = no; then
+ AC_LIBOBJ(strtoimax)
+ fi
+ ])
